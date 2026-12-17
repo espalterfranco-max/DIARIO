@@ -1,0 +1,30 @@
+name: Recordatorios
+
+on:
+  schedule:
+    # Hora UTC. Argentina = UTC-3  ->  16:25 UTC = 13:25 AR  /  00:25 UTC = 21:25 AR
+    - cron: "25 16 * * *"
+    - cron: "25 0 * * *"
+  workflow_dispatch: {}   # botón "Run workflow" para probar
+
+jobs:
+  avisar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Mandar notificación
+        env:
+          SUB: ${{ secrets.PUSH_SUBSCRIPTION }}
+          VAPID_PUBLIC: BLDhua3m-vu3VbOVHHxnwnV9Aq48H19NPRLWdVvLN65b5R6BVV8fBXGLgGCdbNB_bzjgRAgYrXTVHpHvgJ6CHHw
+          VAPID_PRIVATE: ${{ secrets.VAPID_PRIVATE }}
+        run: |
+          HORA=$(TZ=America/Argentina/Buenos_Aires date +%H)
+          if [ "$HORA" -lt 17 ]; then SLOT=almuerzo; else SLOT=cena; fi
+          npx --yes web-push@3.6.7 send-notification \
+            --endpoint="$(echo "$SUB" | jq -r .endpoint)" \
+            --key="$(echo "$SUB" | jq -r .keys.p256dh)" \
+            --auth="$(echo "$SUB" | jq -r .keys.auth)" \
+            --vapid-subject="mailto:espalterfranco@gmail.com" \
+            --vapid-pubkey="$VAPID_PUBLIC" \
+            --vapid-pvtkey="$VAPID_PRIVATE" \
+            --payload="{\"slot\":\"$SLOT\"}" \
+            --ttl=3600
